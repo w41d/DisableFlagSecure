@@ -38,6 +38,9 @@ public class DisableFlagSecure extends XposedModule {
     @Override
     public void onModuleLoaded(@NonNull ModuleLoadedParam param) {
         module = this;
+        log(Log.INFO, TAG, "DisableFlagSecure loaded: sdk=" + Build.VERSION.SDK_INT
+                + " full=" + Build.VERSION.SDK_INT_FULL
+                + " release=" + Build.VERSION.RELEASE);
     }
 
     @Override
@@ -160,7 +163,8 @@ public class DisableFlagSecure extends XposedModule {
     private void hookPackage(String packageName, ClassLoader classLoader) {
         switch (packageName) {
             case OPLUS_SCREENSHOT:
-                // Oplus Screenshot 15.0.0
+                // Oplus Screenshot 15.0.0 (Android 15) -- ColorOS 17 (Android 17) has obfuscated
+                // classes and may not expose OplusScreenCapture / ScreenshotHardwareBuffer anymore.
                 if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.VANILLA_ICE_CREAM) {
                     try {
                         hookOplusScreenCapture(classLoader);
@@ -457,6 +461,8 @@ public class DisableFlagSecure extends XposedModule {
 
     @RequiresApi(Build.VERSION_CODES.VANILLA_ICE_CREAM)
     private void hookOplusScreenCapture(ClassLoader classLoader) throws ClassNotFoundException, NoSuchMethodException {
+        // ColorOS 17 (Android 17) obfuscates Screenshot.apk and no longer exposes this class.
+        // Load it here so the caller's ClassNotFoundException path logs it as a warning instead of crashing.
         var oplusScreenCaptureClazz = classLoader.loadClass("com.oplus.screenshot.OplusScreenCapture$CaptureArgs$Builder");
         var method = oplusScreenCaptureClazz.getDeclaredMethod("setUid", long.class);
         hookE(method).intercept(chain -> {
